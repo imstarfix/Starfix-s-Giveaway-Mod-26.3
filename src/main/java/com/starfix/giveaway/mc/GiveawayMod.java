@@ -32,6 +32,7 @@ public class GiveawayMod implements ClientModInitializer {
     static boolean open;
     static ChatSource twitch, youtube;
     private static boolean openMenu;
+    private static long lastBeep;
 
     @Override
     public void onInitializeClient() {
@@ -46,7 +47,14 @@ public class GiveawayMod implements ClientModInitializer {
                 openMenu = false;
                 client.gui.setScreen(new MenuScreen());
             }
-            if (open && System.currentTimeMillis() >= deadline) draw(client);
+            if (open) {
+                long left = deadline - System.currentTimeMillis();
+                if (left <= 0) draw(client);
+                else if (left <= 5000 && left / 1000 != lastBeep) {
+                    lastBeep = left / 1000;
+                    Sfx.play("block.note_block.pling", 1f, 0.6f);
+                }
+            }
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("starfix_giveaway", "panel"), (context, tick) -> panel(context));
     }
@@ -91,7 +99,9 @@ public class GiveawayMod implements ClientModInitializer {
         Minecraft client = Minecraft.getInstance();
         notice = "";
         ChatSource.Listener listener = (viewer, name, text) -> client.execute(() -> {
-            if (open) ENTRIES.chat(viewer, name, text, System.currentTimeMillis());
+            if (open && ENTRIES.chat(viewer, name, text, System.currentTimeMillis())) {
+                Sfx.play("entity.experience_orb.pickup", 1.2f, 0.5f);
+            }
         });
         if (!setting("twitch", "").isBlank()) {
             twitch = new TwitchChat(setting("twitch", ""), listener);

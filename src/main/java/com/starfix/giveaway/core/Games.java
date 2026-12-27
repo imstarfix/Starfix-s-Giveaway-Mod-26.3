@@ -16,7 +16,7 @@ public final class Games {
     /** id 0 picks a random game. */
     public static Game create(int id, List<String> names, Random r) {
         if (id <= 0 || id >= NAMES.length) id = 1 + r.nextInt(NAMES.length - 1);
-        return switch (id) {
+        Game game = switch (id) {
             case 1 -> new HotPotato(names, r);
             case 2 -> new Race(names, r);
             case 3 -> new Wheel(names, r);
@@ -30,11 +30,31 @@ public final class Games {
             case 11 -> new Boxes(names, r);
             default -> new Swords(names, r);
         };
+        game.theme = id;
+        return game;
     }
 
     static final class HotPotato extends Elimination {
         private Actor holder, from;
         private double pass;
+
+        @Override
+        protected String startSound() {
+            return "entity.tnt.primed";
+        }
+
+        @Override
+        protected String impactSound() {
+            return "entity.generic.explode";
+        }
+
+        @Override
+        protected void knockOut(Actor v) {
+            shake(7);
+            burst(v.x, v.y - 14, 30, 0xFFFF9020, 190, 80);
+            burst(v.x, v.y - 14, 14, 0xFF555555, 90, -40);
+            fling(v);
+        }
 
         HotPotato(List<String> n, Random r) {
             super("HOT POTATO", "Don't hold the TNT when it blows", n, r);
@@ -64,6 +84,7 @@ public final class Games {
                 from = holder;
                 holder = random(alive());
                 pass = 0;
+                sound("block.note_block.hat", (float) (1 + progress), 0.5f);
             }
         }
 
@@ -112,6 +133,10 @@ public final class Games {
                 if (first == null || a.x > first.x) first = a;
             }
             status = first.name + " is in the lead";
+            if ((int) (time * 6) != (int) ((time - dt) * 6)) {
+                sound("block.note_block.hat", 0.8f + (float) (first.x / 600), 0.3f);
+                for (Actor a : actors) burst(a.x - 6, a.y - 2, 1, 0xAAD8B890, 25, 0);
+            }
             if (first.x >= 590) win(first);
         }
 
@@ -143,6 +168,7 @@ public final class Games {
             int n = actors.size();
             int top = 0;
             for (int i = 1; i < n; i++) if (actors.get(i).y < actors.get(top).y) top = i;
+            if (!actors.get(top).name.equals(status) && k > 0 && k < 1) sound("block.note_block.hat", 1.4f, 0.5f);
             status = actors.get(top).name;
             if (k >= 1) win(actors.get(pick));
         }
@@ -161,6 +187,21 @@ public final class Games {
 
     static final class Floor extends Elimination {
         private final List<double[]> home = new ArrayList<>();
+
+        @Override
+        protected String startSound() {
+            return "block.wooden_trapdoor.open";
+        }
+
+        @Override
+        protected String impactSound() {
+            return "entity.player.hurt";
+        }
+
+        @Override
+        protected void knockOut(Actor v) {
+            burst(v.x, H - 8, 10, 0xFF8888AA, 80, -30);
+        }
 
         Floor(List<String> n, Random r) {
             super("DISAPPEARING FLOOR", "Red tiles are about to fall", n, r);
@@ -190,6 +231,23 @@ public final class Games {
     static final class Tournament extends Elimination {
         private Actor hero;
         private double[] heroHome, victimHome;
+
+        @Override
+        protected String startSound() {
+            return "entity.player.attack.sweep";
+        }
+
+        @Override
+        protected String impactSound() {
+            return "block.anvil.land";
+        }
+
+        @Override
+        protected void knockOut(Actor v) {
+            shake(4);
+            burst(v.x, v.y - 16, 16, 0xFFFFE070, 150, 200);
+            fling(v);
+        }
 
         Tournament(List<String> n, Random r) {
             super("TOURNAMENT", "One on one until a champion remains", n, r);
@@ -232,6 +290,23 @@ public final class Games {
         private Actor aimed;
         private double next;
 
+        @Override
+        protected String startSound() {
+            return "block.note_block.hat";
+        }
+
+        @Override
+        protected String impactSound() {
+            return "entity.generic.explode";
+        }
+
+        @Override
+        protected void knockOut(Actor v) {
+            shake(5);
+            burst(v.x, v.y - 30, 20, 0xFFD02030, 120, 250);
+            fling(v);
+        }
+
         Roulette(List<String> n, Random r) {
             super("RUSSIAN ROULETTE", "Click... click... BANG", n, r);
             ring(260, 112, 0);
@@ -251,6 +326,7 @@ public final class Games {
                 List<Actor> in = alive();
                 aimed = in.get(random.nextInt(in.size()));
                 next = 0.3;
+                sound("block.note_block.hat", 0.7f, 0.8f);
             }
         }
 
@@ -266,6 +342,24 @@ public final class Games {
     }
 
     static final class Meteors extends Elimination {
+        @Override
+        protected String startSound() {
+            return "entity.firework_rocket.launch";
+        }
+
+        @Override
+        protected String impactSound() {
+            return "entity.generic.explode";
+        }
+
+        @Override
+        protected void knockOut(Actor v) {
+            shake(9);
+            burst(v.x, v.y - 14, 30, 0xFFFF9020, 190, 80);
+            burst(v.x, v.y - 14, 14, 0xFF555555, 90, -40);
+            fling(v);
+        }
+
         Meteors(List<String> n, Random r) {
             super("METEORS", "Watch the sky", n, r);
             grid(40, 90, 560, 250);
@@ -293,6 +387,22 @@ public final class Games {
 
     static final class Lava extends Elimination {
         private double level = 352;
+
+        @Override
+        protected String startSound() {
+            return "block.lava.pop";
+        }
+
+        @Override
+        protected String impactSound() {
+            return "entity.player.hurt";
+        }
+
+        @Override
+        protected void knockOut(Actor v) {
+            burst(v.x, 270, 26, 0xFFFF7010, 140, 260);
+            burst(v.x, 260, 8, 0xFF666666, 40, -90);
+        }
 
         Lava(List<String> n, Random r) {
             super("RISING LAVA", "Stay above the lava", n, r);
@@ -329,6 +439,23 @@ public final class Games {
 
     static final class Sumo extends Elimination {
         private Actor pusher;
+
+        @Override
+        protected String startSound() {
+            return "entity.player.attack.sweep";
+        }
+
+        @Override
+        protected String impactSound() {
+            return "entity.slime.squish";
+        }
+
+        @Override
+        protected void knockOut(Actor v) {
+            shake(4);
+            burst(v.x, v.y, 14, 0xFFE8D8A0, 90, 120);
+            fling(v);
+        }
 
         Sumo(List<String> n, Random r) {
             super("SUMO", "Don't get pushed out of the ring", n, r);
@@ -374,6 +501,21 @@ public final class Games {
         private final List<double[]> seats = new ArrayList<>();
         private double turn;
 
+        @Override
+        protected String startSound() {
+            return "block.note_block.pling";
+        }
+
+        @Override
+        protected String impactSound() {
+            return "block.note_block.bass";
+        }
+
+        @Override
+        protected void knockOut(Actor v) {
+            burst(v.x, v.y - 30, 12, 0xFF60C0FF, 60, 90);
+        }
+
         Chairs(List<String> n, Random r) {
             super("MUSICAL CHAIRS", "Find a seat when the music stops", n, r);
             ring(260, 112, 0);
@@ -395,6 +537,10 @@ public final class Games {
             List<Actor> in = alive();
             if (progress < 0.6) {
                 turn += dt * 1.6;
+                if ((int) (time * 5) != (int) ((time - dt) * 5)) {
+                    float[] tune = {1f, 1.26f, 1.5f, 1.26f, 1.12f, 1.41f, 1.68f, 1.41f};
+                    sound("block.note_block.pling", tune[(int) (time * 5) % tune.length], 0.5f);
+                }
                 for (int i = 0; i < in.size(); i++) {
                     double a = turn + i * Math.PI * 2 / in.size();
                     in.get(i).speed = 600;
@@ -420,6 +566,24 @@ public final class Games {
     }
 
     static final class Boxes extends Elimination {
+        @Override
+        protected String startSound() {
+            return "block.wooden_trapdoor.open";
+        }
+
+        @Override
+        protected String impactSound() {
+            return "entity.generic.explode";
+        }
+
+        @Override
+        protected void knockOut(Actor v) {
+            shake(7);
+            burst(v.x, v.y - 14, 30, 0xFFFF9020, 190, 80);
+            burst(v.x, v.y - 14, 14, 0xFF555555, 90, -40);
+            fling(v);
+        }
+
         Boxes(List<String> n, Random r) {
             super("BOMB BOXES", "Some boxes are not empty", n, r);
             grid(50, 80, 540, 250);
@@ -446,6 +610,23 @@ public final class Games {
     static final class Swords extends Elimination {
         private Actor attacker;
         private double wander;
+
+        @Override
+        protected String startSound() {
+            return "entity.player.attack.sweep";
+        }
+
+        @Override
+        protected String impactSound() {
+            return "entity.player.hurt";
+        }
+
+        @Override
+        protected void knockOut(Actor v) {
+            shake(3);
+            burst(v.x, v.y - 16, 18, 0xFFD02030, 110, 300);
+            fling(v);
+        }
 
         Swords(List<String> n, Random r) {
             super("SWORD FIGHT", "Everyone for themselves", n, r);

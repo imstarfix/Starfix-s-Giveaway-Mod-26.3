@@ -19,6 +19,34 @@ public abstract class Game {
     protected final Random random;
     protected double time;
 
+    public record Sound(String id, float pitch, float volume) {}
+
+    /** A knocked out character spinning off the stage. */
+    public static final class Flyer {
+        public final String name;
+        public double x, y, vx, vy, angle, spin, age;
+
+        Flyer(String name, double x, double y) {
+            this.name = name;
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    private static final class Particle {
+        double x, y, vx, vy, gravity, life, size;
+        int color;
+    }
+
+    public final List<Flyer> flyers = new ArrayList<>();
+    public final List<Sound> sounds = new ArrayList<>();
+    private final List<Particle> particles = new ArrayList<>();
+    /** Visual effects use their own randomness so they never influence who wins. */
+    protected final Random fx = new Random();
+    public int theme;
+    private double intro = 3, clock, shake, winAge, firework;
+    private int lastCount = 4;
+
     protected Game(String title, String hint, List<String> names, Random random) {
         if (names.isEmpty()) throw new IllegalArgumentException("no players");
         this.title = title;
@@ -40,14 +68,131 @@ public abstract class Game {
     }
 
     public final void update(double dt) {
-        time += dt;
+        clock += dt;
+        shake = Math.max(0, shake - dt * 14);
+        updateEffects(dt);
         for (Actor a : actors) a.move(dt);
-        if (winner == null) tick(dt);
+        if (intro > 0) {
+            intro -= dt;
+            int n = (int) Math.ceil(intro);
+            if (n != lastCount) {
+                lastCount = n;
+                if (n > 0) sound("block.note_block.hat", 1f, 1f);
+                else sound("block.note_block.pling", 1.5f, 1f);
+            }
+            return;
+        }
+        time += dt;
+        if (winner == null) {
+            tick(dt);
+            return;
+        }
+        winAge += dt;
+        firework -= dt;
+        if (firework <= 0 && winAge < 6) {
+            firework = 0.55;
+            double x = 80 + fx.nextInt(480), y = 50 + fx.nextInt(150);
+            burst(x, y, 40, bright(), 150, 120);
+            sound("entity.firework_rocket.blast", 0.8f + fx.nextFloat() * 0.5f, 0.6f);
+        }
     }
 
     protected void win(Actor a) {
         winner = a;
         status = a.name + " WINS!";
+        sound("ui.toast.challenge_complete", 1f, 1f);
+        for (int i = 0; i < 160; i++) {
+            particle(fx.nextInt(W), -fx.nextInt(300), fx.nextInt(41) - 20, 40 + fx.nextInt(70), 10, 5,
+                2 + fx.nextInt(3), bright());
+        }
+    }
+
+    /** Seconds on the animation clock, including the countdown. */
+    public double clock() {
+        return clock;
+    }
+
+    /** 3, 2, 1 during the countdown, 0 while "GO!" shows, -1 afterwards. */
+    public int countdown() {
+        return intro > 0 ? (int) Math.ceil(intro) : intro > -0.7 && time < 0.7 ? 0 : -1;
+    }
+
+    public double winAge() {
+        return winAge;
+    }
+
+    public double shakeX() {
+        return Math.sin(clock * 90) * shake;
+    }
+
+    public double shakeY() {
+        return Math.cos(clock * 77) * shake * 0.7;
+    }
+
+    protected void sound(String id, float pitch, float volume) {
+        sounds.add(new Sound(id, pitch, volume));
+    }
+
+    protected void shake(double amount) {
+        shake = Math.max(shake, amount);
+    }
+
+    private int bright() {
+        int[] c = {0xFFFF4F6D, 0xFFFFC93C, 0xFF55FF88, 0xFF4FD8FF, 0xFFB87CFF, 0xFFFFFFFF};
+        return c[fx.nextInt(c.length)];
+    }
+
+    private void particle(double x, double y, double vx, double vy, double gravity, double life, double size, int color) {
+        if (particles.size() >= 500) return;
+        Particle p = new Particle();
+        p.x = x;
+        p.y = y;
+        p.vx = vx;
+        p.vy = vy;
+        p.gravity = gravity;
+        p.life = life;
+        p.size = size;
+        p.color = color;
+        particles.add(p);
+    }
+
+    protected void burst(double x, double y, int count, int color, double speed, double gravity) {
+        for (int i = 0; i < count; i++) {
+            double a = fx.nextDouble() * Math.PI * 2, v = speed * (0.3 + fx.nextDouble() * 0.7);
+            particle(x, y, Math.cos(a) * v, Math.sin(a) * v, gravity, 0.6 + fx.nextDouble() * 0.6,
+                2 + fx.nextInt(4), color);
+        }
+    }
+
+    protected void fling(Actor a) {
+        if (flyers.size() >= 40) return;
+        Flyer f = new Flyer(a.name, a.x, a.y - 16 * actorScale());
+        f.vx = (a.x < W / 2.0 ? -1 : 1) * (60 + fx.nextInt(160));
+        f.vy = -220 - fx.nextInt(140);
+        f.spin = (fx.nextBoolean() ? 1 : -1) * (6 + fx.nextInt(8));
+        flyers.add(f);
+    }
+
+    private void updateEffects(double dt) {
+        for (Flyer f : flyers) {
+            f.age += dt;
+            f.x += f.vx * dt;
+            f.y += f.vy * dt;
+            f.vy += 520 * dt;
+            f.angle += f.spin * dt;
+        }
+        flyers.removeIf(f -> f.age > 2 || f.y > H + 60);
+        for (Particle p : particles) {
+            p.life -= dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += p.gravity * dt;
+        }
+        particles.removeIf(p -> p.life <= 0 || p.y > H + 10);
+    }
+
+    public void effects(List<Shape> out) {
+        for (Particle p : particles) rect(out, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size, p.color);
     }
 
     protected abstract void tick(double dt);

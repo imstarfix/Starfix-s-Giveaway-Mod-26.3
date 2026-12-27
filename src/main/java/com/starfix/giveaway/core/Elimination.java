@@ -12,7 +12,7 @@ import java.util.Random;
 public abstract class Elimination extends Game {
     protected final List<Actor> victims = new ArrayList<>();
     protected double progress, roundLength;
-    private double pause = 2.0;
+    private double pause = 0.6;
     private boolean running;
 
     protected Elimination(String title, String hint, List<String> names, Random random) {
@@ -39,12 +39,17 @@ public abstract class Elimination extends Game {
             running = true;
             status = "";
             begin();
+            sound(startSound(), 1f, 0.7f);
             return;
         }
         progress = Math.min(1, progress + dt / roundLength);
         animate(dt);
         if (progress >= 1) {
-            for (Actor v : victims) v.alive = false;
+            for (Actor v : victims) {
+                v.alive = false;
+                knockOut(v);
+            }
+            sound(impactSound(), 0.9f + fx.nextFloat() * 0.3f, 0.8f);
             status = victims.size() == 1 ? victims.get(0).name + " is out!" : victims.size() + " players are out!";
             running = false;
             pause = alive().size() > 12 ? 0.4 : 1.0;
@@ -54,6 +59,19 @@ public abstract class Elimination extends Game {
 
     protected boolean running() {
         return running;
+    }
+
+    protected String startSound() {
+        return "block.note_block.bass";
+    }
+
+    protected String impactSound() {
+        return "entity.player.hurt";
+    }
+
+    /** Effect for one eliminated player. */
+    protected void knockOut(Actor v) {
+        burst(v.x, v.y - 16 * actorScale(), 14, 0xFFFFFFFF, 90, 60);
     }
 
     protected void begin() {}
