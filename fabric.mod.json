@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "starfix_giveaway",
+  "version": "1.4.0+26.3",
+  "name": "Starfix's Giveaway Mod",
+  "description": "Stream giveaways with minigames. Viewers type !join <username> in Twitch or YouTube chat.",
+  "authors": ["Starfix"],
+  "icon": "assets/starfix_giveaway/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.starfix.giveaway.mc.GiveawayMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
