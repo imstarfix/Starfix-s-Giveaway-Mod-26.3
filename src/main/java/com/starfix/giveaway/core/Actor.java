@@ -5,6 +5,8 @@ public final class Actor {
     public final String name;
     public double x, y, tx, ty, speed = 260;
     public boolean alive = true;
+    /** Extra size for a player in the spotlight. */
+    public double size = 1;
 
     public Actor(String name) {
         this.name = name;

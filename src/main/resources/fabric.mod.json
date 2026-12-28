@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "starfix_giveaway",
-  "version": "1.1.0+26.3",
+  "version": "1.7.0+26.3",
   "name": "Starfix's Giveaway Mod",
   "description": "Stream giveaways with minigames. Viewers type !join <username> in Twitch or YouTube chat.",
   "authors": ["Starfix"],

@@ -149,7 +149,8 @@ public class GiveawayMod implements ClientModInitializer {
         List<Entries.Entry> list = ENTRIES.list();
         int shown = Math.min(6, list.size());
 
-        g.fill(4, 4, 174, 76 + shown * 10, 0xC0101018);
+        int glow = (now / 500) % 2 == 0 ? 0xFF55DDFF : 0xFFB060FF;
+        Painter.card(g, 2, 2, 178, 82 + shown * 10, glow);
         g.text(font, "GIVEAWAY", 8, 8, 0xFF55DDFF);
         String count = String.valueOf(list.size());
         g.text(font, count, 170 - font.width(count), 8, 0xFFAAAAAA);
@@ -164,12 +165,16 @@ public class GiveawayMod implements ClientModInitializer {
         g.text(font, "Game: " + Games.NAMES[gameId()], 8, 52, 0xFFFFFFFF);
         double total = Math.max(10, number("seconds", 60)) * 1000.0;
         g.fill(8, 63, 170, 65, 0xFF333344);
-        g.fill(8, 63, 8 + (int) (162 * Math.max(0, deadline - now) / total), 65, 0xFF55DDFF);
+        g.fillGradient(8, 63, 8 + (int) (162 * Math.max(0, deadline - now) / total), 66, left <= 5 ? 0xFFFF4050 : 0xFF55FFC0, left <= 5 ? 0xFFFF9020 : 0xFF3090FF);
         for (int i = 0; i < shown; i++) {
             Entries.Entry e = list.get(list.size() - 1 - i);
             long ago = (now - e.at()) / 1000;
             String age = ago < 3 ? "now" : ago < 60 ? ago + "s" : ago / 60 + "m";
-            g.text(font, e.name(), 8, 70 + i * 10, 0xFFFFFFFF);
+            g.pose().pushMatrix();
+            g.pose().translate(8, 70 + i * 10);
+            Skins.head(g, e.name());
+            g.pose().popMatrix();
+            g.text(font, e.name(), 19, 70 + i * 10, i == 0 && ago < 3 ? 0xFF55FF99 : 0xFFFFFFFF);
             g.text(font, age, 170 - font.width(age), 70 + i * 10, 0xFF888888);
         }
         if (list.size() > shown) {

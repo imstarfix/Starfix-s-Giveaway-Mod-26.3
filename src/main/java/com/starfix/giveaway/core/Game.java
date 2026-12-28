@@ -33,11 +33,30 @@ public abstract class Game {
         }
     }
 
+    private static final class Wave {
+        double x, y, size, age;
+        int color;
+    }
+
+    private static final class Popup {
+        String text;
+        double x, y, age;
+        int color;
+    }
+
+    private final List<Wave> waves = new ArrayList<>();
+    private final List<Popup> popups = new ArrayList<>();
+    private double flash, heart;
+    private int flashColor;
+
     private static final class Particle {
         double x, y, vx, vy, gravity, life, size;
         int color;
     }
 
+    /** Knocked out players, in the order they went out. */
+    public final List<String> out = new ArrayList<>();
+    private final java.util.Set<Actor> listed = new java.util.HashSet<>();
     public final List<Flyer> flyers = new ArrayList<>();
     public final List<Sound> sounds = new ArrayList<>();
     private final List<Particle> particles = new ArrayList<>();
@@ -72,6 +91,7 @@ public abstract class Game {
         shake = Math.max(0, shake - dt * 14);
         updateEffects(dt);
         for (Actor a : actors) a.move(dt);
+        if (intro <= 0 || theme == 8) always(dt);
         if (intro > 0) {
             intro -= dt;
             int n = (int) Math.ceil(intro);
@@ -83,16 +103,27 @@ public abstract class Game {
             return;
         }
         time += dt;
+        if (winner == null && actors.size() > 1 && alive().size() <= 3) {
+            heart -= dt;
+            if (heart <= 0) {
+                heart = 0.7;
+                sound("block.note_block.basedrum", 0.6f, 1f);
+            }
+        }
         if (winner == null) {
             tick(dt);
+            for (Actor a : actors) if (!a.alive && listed.add(a)) out.add(a.name);
             return;
         }
         winAge += dt;
         firework -= dt;
         if (firework <= 0 && winAge < 6) {
-            firework = 0.55;
+            firework = 0.4;
             double x = 80 + fx.nextInt(480), y = 50 + fx.nextInt(150);
-            burst(x, y, 40, bright(), 150, 120);
+            int color = bright();
+            burst(x, y, 44, color, 170, 120);
+            burst(x, y, 16, 0xFFFFFFFF, 80, 90);
+            ring(x, y, 55, color);
             sound("entity.firework_rocket.blast", 0.8f + fx.nextFloat() * 0.5f, 0.6f);
         }
     }
@@ -100,6 +131,11 @@ public abstract class Game {
     protected void win(Actor a) {
         winner = a;
         status = a.name + " WINS!";
+        flash(0xFFFFFF, 1);
+        shake(6);
+        sound("entity.player.levelup", 1f, 1f);
+        sound("entity.firework_rocket.launch", 1f, 1f);
+        for (int i = 0; i < 3; i++) ring(a.x, a.y - 20, 60 + i * 45, 0xFFFFD43C);
         sound("ui.toast.challenge_complete", 1f, 1f);
         for (int i = 0; i < 160; i++) {
             particle(fx.nextInt(W), -fx.nextInt(300), fx.nextInt(41) - 20, 40 + fx.nextInt(70), 10, 5,
@@ -164,6 +200,31 @@ public abstract class Game {
         }
     }
 
+    protected void ring(double x, double y, double size, int color) {
+        if (waves.size() >= 24) return;
+        Wave w = new Wave();
+        w.x = x;
+        w.y = y;
+        w.size = size;
+        w.color = color;
+        waves.add(w);
+    }
+
+    protected void popup(String text, double x, double y, int color) {
+        if (popups.size() >= 8) popups.remove(0);
+        Popup p = new Popup();
+        p.text = text;
+        p.x = Math.max(60, Math.min(W - 60, x));
+        p.y = y;
+        p.color = color;
+        popups.add(p);
+    }
+
+    protected void flash(int rgb, double amount) {
+        flashColor = rgb & 0xFFFFFF;
+        flash = Math.max(flash, amount);
+    }
+
     protected void fling(Actor a) {
         if (flyers.size() >= 40) return;
         Flyer f = new Flyer(a.name, a.x, a.y - 16 * actorScale());
@@ -180,6 +241,9 @@ public abstract class Game {
             f.y += f.vy * dt;
             f.vy += 520 * dt;
             f.angle += f.spin * dt;
+            if (fx.nextDouble() < dt * 30) {
+                particle(f.x + fx.nextInt(9) - 4, f.y + fx.nextInt(9) - 4, 0, -10, 0, 0.45, 3 + fx.nextInt(3), 0xAAEEEEFF);
+            }
         }
         flyers.removeIf(f -> f.age > 2 || f.y > H + 60);
         for (Particle p : particles) {
@@ -189,13 +253,42 @@ public abstract class Game {
             p.vy += p.gravity * dt;
         }
         particles.removeIf(p -> p.life <= 0 || p.y > H + 10);
+        for (Wave w : waves) w.age += dt;
+        waves.removeIf(w -> w.age > 0.45);
+        for (Popup p : popups) {
+            p.age += dt;
+            p.y -= 24 * dt;
+        }
+        popups.removeIf(p -> p.age > 1.3);
+        flash = Math.max(0, flash - dt * 2.5);
     }
 
     public void effects(List<Shape> out) {
-        for (Particle p : particles) rect(out, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size, p.color);
+        if (flash > 0) rect(out, -40, -40, W + 80, H + 80, (int) (Math.min(1, flash) * 140) << 24 | flashColor);
+        for (Wave w : waves) {
+            double k = w.age / 0.45, radius = 6 + w.size * k;
+            int color = (int) (220 * (1 - k)) << 24 | (w.color & 0xFFFFFF);
+            for (int i = 0; i < 24; i++) {
+                double a = i * Math.PI / 12;
+                double px = w.x + Math.cos(a) * radius, py = w.y + Math.sin(a) * radius * 0.7;
+                disc(out, px, py, 5, (color >>> 26) << 24 | (color & 0xFFFFFF));
+                disc(out, px, py, 2, color);
+            }
+        }
+        for (Popup p : popups) text(out, p.text, p.x, p.y, 1.1, p.color);
+        for (Particle p : particles) {
+            double fade = Math.min(1, p.life * 2.5);
+            int rgb = p.color & 0xFFFFFF, a = (int) ((p.color >>> 24) * fade);
+            disc(out, p.x, p.y, p.size + 2, (a / 6) << 24 | rgb); // glow
+            rect(out, p.x - p.vx * 0.025 - p.size / 4, p.y - p.vy * 0.025 - p.size / 4, p.size / 2, p.size / 2, (a / 2) << 24 | rgb);
+            rect(out, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size, a << 24 | rgb);
+        }
     }
 
     protected abstract void tick(double dt);
+
+    /** Ambient motion that continues between and during rounds. */
+    protected void always(double dt) {}
 
     /** Shapes behind the characters. */
     public void background(List<Shape> out) {}

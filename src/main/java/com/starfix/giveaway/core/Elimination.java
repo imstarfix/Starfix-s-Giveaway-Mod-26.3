@@ -14,6 +14,7 @@ public abstract class Elimination extends Game {
     protected double progress, roundLength;
     private double pause = 0.6;
     private boolean running;
+    private int batch;
 
     protected Elimination(String title, String hint, List<String> names, Random random) {
         super(title, hint, names, random);
@@ -29,15 +30,17 @@ public abstract class Elimination extends Game {
         if (!running) {
             pause -= dt;
             if (pause > 0) return;
-            int n = in.size();
+            // batch size and timing are fixed at the start, so the pace never changes
+            if (batch == 0) batch = Math.max(1, (actors.size() + 6) / 14);
             List<Actor> shuffled = new ArrayList<>(in);
             Collections.shuffle(shuffled, random);
             victims.clear();
-            victims.addAll(shuffled.subList(0, Math.max(1, n / 10)));
-            roundLength = n > 30 ? 0.9 : n > 12 ? 1.2 : n > 5 ? 1.8 : 2.8;
+            victims.addAll(shuffled.subList(0, Math.min(batch, in.size() - 1)));
+            roundLength = 1.5;
             progress = 0;
             running = true;
             status = "";
+            sound("item.trident.throw", 1.3f, 0.35f);
             begin();
             sound(startSound(), 1f, 0.7f);
             return;
@@ -48,12 +51,18 @@ public abstract class Elimination extends Game {
             for (Actor v : victims) {
                 v.alive = false;
                 knockOut(v);
+                ring(v.x, v.y - 16 * actorScale(), 34, 0xFFFFFFFF);
+                popup("\u2716 " + v.name, v.x, v.y - 34 * actorScale(), 0xFFFF6070);
             }
             sound(impactSound(), 0.9f + fx.nextFloat() * 0.3f, 0.8f);
             status = victims.size() == 1 ? victims.get(0).name + " is out!" : victims.size() + " players are out!";
             running = false;
-            pause = alive().size() > 12 ? 0.4 : 1.0;
+            pause = 0.45;
             end();
+            if (alive().size() == 2) {
+                popup("FINAL DUEL!", W / 2.0, 120, 0xFFFFD43C);
+                sound("entity.ender_dragon.growl", 1.4f, 0.4f);
+            }
         }
     }
 
