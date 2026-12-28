@@ -4,19 +4,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** The twelve minigames. */
+/** The minigames. */
 public final class Games {
     private Games() {}
 
     public static final String[] NAMES = {
         "Random Game", "Hot Potato", "Race", "Wheel of Fortune", "Disappearing Floor", "Tournament",
-        "Russian Roulette", "Meteors", "Rising Lava", "Sumo", "Musical Chairs", "Bomb Boxes", "Sword Fight"
+        "Russian Roulette", "Meteors", "Rising Lava", "Sumo", "Musical Chairs", "Bomb Boxes", "Sword Fight",
+        "Boat Race", "Shark Attack", "Tornado", "Anvil Drop", "UFO Abduction", "Cannon Blast",
+        "Lightning Storm", "Snowball Fight", "Balloon Pop", "Rocket Ride"
     };
 
     /** id 0 picks a random game. */
     public static Game create(int id, List<String> names, Random r) {
         if (id <= 0 || id >= NAMES.length) id = 1 + r.nextInt(NAMES.length - 1);
-        Game game = switch (id) {
+        Game game = id > 12 ? MoreGames.create(id, names, r) : switch (id) {
             case 1 -> new HotPotato(names, r);
             case 2 -> new Race(names, r);
             case 3 -> new Wheel(names, r);

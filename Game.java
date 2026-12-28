@@ -7,9 +7,9 @@ import java.util.Random;
 public abstract class Game {
     public static final int W = 640, H = 360;
 
-    public enum Kind { RECT, DISC, TEXT }
+    public enum Kind { RECT, DISC, TEXT, GLOW }
 
-    /** Drawing instruction. RECT: x,y,w,h. DISC: centre x,y, radius w. TEXT: centred at x,y, size w. */
+    /** Drawing instruction. RECT: x,y,w,h. DISC and soft GLOW: centre x,y, radius w. TEXT: centred at x,y, size w. */
     public record Shape(Kind kind, double x, double y, double w, double h, int color, String text) {}
 
     public final List<Actor> actors = new ArrayList<>();
@@ -118,9 +118,12 @@ public abstract class Game {
         winAge += dt;
         firework -= dt;
         if (firework <= 0 && winAge < 6) {
-            firework = 0.55;
+            firework = 0.4;
             double x = 80 + fx.nextInt(480), y = 50 + fx.nextInt(150);
-            burst(x, y, 40, bright(), 150, 120);
+            int color = bright();
+            burst(x, y, 44, color, 170, 120);
+            burst(x, y, 16, 0xFFFFFFFF, 80, 90);
+            ring(x, y, 55, color);
             sound("entity.firework_rocket.blast", 0.8f + fx.nextFloat() * 0.5f, 0.6f);
         }
     }
@@ -176,7 +179,7 @@ public abstract class Game {
     }
 
     private void particle(double x, double y, double vx, double vy, double gravity, double life, double size, int color) {
-        if (particles.size() >= 500) return;
+        if (particles.size() >= 350) return;
         Particle p = new Particle();
         p.x = x;
         p.y = y;
@@ -229,6 +232,8 @@ public abstract class Game {
         f.vy = -220 - fx.nextInt(140);
         f.spin = (fx.nextBoolean() ? 1 : -1) * (6 + fx.nextInt(8));
         flyers.add(f);
+        ring(f.x, f.y, 34, 0xFFFFFFFF);
+        burst(f.x, f.y, 10, 0xFFFFE070, 130, 160);
     }
 
     private void updateEffects(double dt) {
@@ -238,6 +243,9 @@ public abstract class Game {
             f.y += f.vy * dt;
             f.vy += 520 * dt;
             f.angle += f.spin * dt;
+            if (fx.nextDouble() < dt * 30) {
+                particle(f.x + fx.nextInt(9) - 4, f.y + fx.nextInt(9) - 4, 0, -10, 0, 0.45, 3 + fx.nextInt(3), 0xAAEEEEFF);
+            }
         }
         flyers.removeIf(f -> f.age > 2 || f.y > H + 60);
         for (Particle p : particles) {
@@ -264,11 +272,19 @@ public abstract class Game {
             int color = (int) (220 * (1 - k)) << 24 | (w.color & 0xFFFFFF);
             for (int i = 0; i < 24; i++) {
                 double a = i * Math.PI / 12;
-                rect(out, w.x + Math.cos(a) * radius - 2, w.y + Math.sin(a) * radius * 0.7 - 2, 4, 4, color);
+                double px = w.x + Math.cos(a) * radius, py = w.y + Math.sin(a) * radius * 0.7;
+                glow(out, px, py, 7, (color >>> 25) << 24 | (color & 0xFFFFFF));
+                disc(out, px, py, 2, color);
             }
         }
         for (Popup p : popups) text(out, p.text, p.x, p.y, 1.1, p.color);
-        for (Particle p : particles) rect(out, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size, p.color);
+        for (Particle p : particles) {
+            double fade = Math.min(1, p.life * 2.5);
+            int rgb = p.color & 0xFFFFFF, a = (int) ((p.color >>> 24) * fade);
+            glow(out, p.x, p.y, p.size + 4, (a / 2) << 24 | rgb);
+            rect(out, p.x - p.vx * 0.025 - p.size / 4, p.y - p.vy * 0.025 - p.size / 4, p.size / 2, p.size / 2, (a / 2) << 24 | rgb);
+            rect(out, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size, a << 24 | rgb);
+        }
     }
 
     protected abstract void tick(double dt);
@@ -288,6 +304,10 @@ public abstract class Game {
 
     protected static void disc(List<Shape> o, double x, double y, double r, int color) {
         o.add(new Shape(Kind.DISC, x, y, r, r, color, null));
+    }
+
+    protected static void glow(List<Shape> o, double x, double y, double r, int color) {
+        o.add(new Shape(Kind.GLOW, x, y, r, r, color, null));
     }
 
     protected static void text(List<Shape> o, String s, double x, double y, double size, int color) {
